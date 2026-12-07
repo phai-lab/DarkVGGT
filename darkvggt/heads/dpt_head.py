@@ -3,7 +3,10 @@
 #
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
+
+
 # Inspired by https://github.com/DepthAnything/Depth-Anything-V2
+
 
 from typing import List, Tuple, Union
 
@@ -60,12 +63,10 @@ class DPTHead(nn.Module):
 
         self.norm = nn.LayerNorm(dim_in)
 
-
         # Projection layers for each output channel from tokens.
         self.projects = nn.ModuleList(
             [nn.Conv2d(in_channels=dim_in, out_channels=oc, kernel_size=1, stride=1, padding=0) for oc in out_channels]
         )
-
 
         # Resize layers for upsampling feature maps.
         self.resize_layers = nn.ModuleList(
@@ -84,7 +85,6 @@ class DPTHead(nn.Module):
         )
 
         self.scratch = _make_scratch(out_channels, features, expand=False)
-
 
         # Attach additional modules to scratch.
         self.scratch.stem_transpose = None
@@ -134,15 +134,12 @@ class DPTHead(nn.Module):
         """
         B, S, _, H, W = images.shape
 
-
         # If frames_chunk_size is not specified or greater than S, process all frames at once
         if frames_chunk_size is None or frames_chunk_size >= S:
             return self._forward_impl(aggregated_tokens_list, images, patch_start_idx)
 
-
         # Otherwise, process frames in chunks to manage memory usage
         assert frames_chunk_size > 0
-
 
         # Process frames in batches
         all_preds = []
@@ -150,7 +147,6 @@ class DPTHead(nn.Module):
 
         for frames_start_idx in range(0, S, frames_chunk_size):
             frames_end_idx = min(frames_start_idx + frames_chunk_size, S)
-
 
             # Process batch of frames
             if self.feature_only:
@@ -164,7 +160,6 @@ class DPTHead(nn.Module):
                 )
                 all_preds.append(chunk_preds)
                 all_conf.append(chunk_conf)
-
 
         # Concatenate results along the sequence dimension
         if self.feature_only:
@@ -208,7 +203,6 @@ class DPTHead(nn.Module):
         for layer_idx in self.intermediate_layer_idx:
             x = aggregated_tokens_list[layer_idx][:, :, patch_start_idx:]
 
-
             # Select frames if processing a chunk
             if frames_start_idx is not None and frames_end_idx is not None:
                 x = x[:, frames_start_idx:frames_end_idx]
@@ -227,10 +221,8 @@ class DPTHead(nn.Module):
             out.append(x)
             dpt_idx += 1
 
-
         # Fuse features from multiple layers.
         out = self.scratch_forward(out)
-
         # Interpolate fused output to match target image resolution.
         out = custom_interpolate(
             out,
@@ -297,14 +289,11 @@ class DPTHead(nn.Module):
         return out
 
 
-
-
-
-
-
 ################################################################################
 # Modules
 ################################################################################
+
+
 def _make_fusion_block(features: int, size: int = None, has_residual: bool = True, groups: int = 1) -> nn.Module:
     return FeatureFusionBlock(
         features,
@@ -422,7 +411,7 @@ class FeatureFusionBlock(nn.Module):
         self.groups = groups
         self.expand = expand
         out_features = features
-        if self.expand:
+        if self.expand == True:
             out_features = features // 2
 
         self.out_conv = nn.Conv2d(

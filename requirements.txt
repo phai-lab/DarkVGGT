@@ -8,3 +8,8 @@ huggingface_hub
 torch @ https://download.pytorch.org/whl/cu121/torch-2.5.1%2Bcu121-cp310-cp310-linux_x86_64.whl
 torchvision @ https://download.pytorch.org/whl/cu121/torchvision-0.20.1%2Bcu121-cp310-cp310-linux_x86_64.whl
 viser
+hydra-core>=1.3,<1.4
+omegaconf>=2.3,<2.4
+iopath
+tensorboard
+wcmatch

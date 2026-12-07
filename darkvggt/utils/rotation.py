@@ -3,6 +3,7 @@
 #
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
+
 # Modified from PyTorch3D, https://github.com/facebookresearch/pytorch3d
 
 import torch
@@ -22,7 +23,6 @@ def quat_to_mat(quaternions: torch.Tensor) -> torch.Tensor:
         Rotation matrices as tensor of shape (..., 3, 3).
     """
     i, j, k, r = torch.unbind(quaternions, -1)
-
     # pyre-fixme[58]: `/` is not supported for operand types `float` and `Tensor`.
     two_s = 2.0 / (quaternions * quaternions).sum(-1)
 
@@ -66,27 +66,18 @@ def mat_to_quat(matrix: torch.Tensor) -> torch.Tensor:
         )
     )
 
-
     # we produce the desired quaternion multiplied by each of r, i, j, k
     quat_by_rijk = torch.stack(
         [
-
-
             # pyre-fixme[58]: `**` is not supported for operand types `Tensor` and
             #  `int`.
             torch.stack([q_abs[..., 0] ** 2, m21 - m12, m02 - m20, m10 - m01], dim=-1),
-
-
             # pyre-fixme[58]: `**` is not supported for operand types `Tensor` and
             #  `int`.
             torch.stack([m21 - m12, q_abs[..., 1] ** 2, m10 + m01, m02 + m20], dim=-1),
-
-
             # pyre-fixme[58]: `**` is not supported for operand types `Tensor` and
             #  `int`.
             torch.stack([m02 - m20, m10 + m01, q_abs[..., 2] ** 2, m12 + m21], dim=-1),
-
-
             # pyre-fixme[58]: `**` is not supported for operand types `Tensor` and
             #  `int`.
             torch.stack([m10 - m01, m20 + m02, m21 + m12, q_abs[..., 3] ** 2], dim=-1),
@@ -94,19 +85,14 @@ def mat_to_quat(matrix: torch.Tensor) -> torch.Tensor:
         dim=-2,
     )
 
-
-
     # We floor here at 0.1 but the exact level is not important; if q_abs is small,
     # the candidate won't be picked.
     flr = torch.tensor(0.1).to(dtype=q_abs.dtype, device=q_abs.device)
     quat_candidates = quat_by_rijk / (2.0 * q_abs[..., None].max(flr))
 
-
-
     # if not for numerical problems, quat_candidates[i] should be same (up to a sign),
     # forall i; we pick the best-conditioned one (with the largest denominator)
     out = quat_candidates[F.one_hot(q_abs.argmax(dim=-1), num_classes=4) > 0.5, :].reshape(batch_dim + (4,))
-
 
     # Convert from rijk to ijkr
     out = out[..., [1, 2, 3, 0]]

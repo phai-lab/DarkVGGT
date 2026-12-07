@@ -1,0 +1,6 @@
+numpy
+scipy
+opencv-python
+PyYAML
+rosbags
+huggingface_hub

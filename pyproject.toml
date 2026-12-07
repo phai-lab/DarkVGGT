@@ -1,0 +1,63 @@
+[project]
+name = "darkvggt"
+version = "1.1.0"
+description = "DarkVGGT: Seeing Through Darkness Using Thermal Geometry"
+readme = "README.md"
+license = {file = "LICENSE"}
+authors = [
+    {name = "Minseong Kweon"},
+    {name = "Wenyuan Zhao"},
+    {name = "Nuo Chen"},
+    {name = "Lulin Liu"},
+    {name = "Huiwen Han"},
+    {name = "Zihao Zhu"},
+    {name = "Srinivas Shakkottai"},
+    {name = "Chao Tian"},
+    {name = "Zhiwen Fan"},
+]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy<2",
+    "Pillow",
+    "opencv-python",
+    "PyYAML",
+    "huggingface_hub",
+    "torch>=2.3",
+    "torchvision>=0.18",
+]
+
+[project.optional-dependencies]
+demo = [
+    "viser",
+    "pycolmap==0.6.1",
+    "trimesh",
+    "tqdm",
+]
+train = [
+    "hydra-core>=1.3,<1.4",
+    "omegaconf>=2.3,<2.4",
+    "fvcore",
+    "iopath",
+    "tensorboard",
+    "wcmatch",
+    "scipy",
+]
+data = [
+    "rosbags",
+    "scipy",
+    "huggingface_hub",
+]
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2606.11326"
+"Project Page" = "https://darkvggt.github.io/"
+Repository = "https://github.com/phai-lab/DarkVGGT"
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["darkvggt*"]
+

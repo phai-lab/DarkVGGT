@@ -1,0 +1,135 @@
+{
+  "Handheld": {
+    "body_from_rgb": [
+      [
+        -0.008511689722442288,
+        -0.007172227943558968,
+        0.999938053223496,
+        0.020904311807158786
+      ],
+      [
+        -0.9998930579997469,
+        -0.011831249004754891,
+        -0.008596168384958282,
+        0.07389771551583857
+      ],
+      [
+        0.011892169776115576,
+        -0.9999042857660498,
+        -0.0070707570105991106,
+        -0.35784878658515984
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "body_from_rgb_provenance": {
+      "method": "Park & Martin hand-eye, A from the gt LOAM trajectory, B from SIFT+RGB-D PnP",
+      "pairs_used": 2429,
+      "pooled_handeye": {
+        "num_pairs": 2429,
+        "num_translation_pairs": 1924,
+        "rotation_error_deg_median": 0.4881691927979769,
+        "rotation_error_deg_p90": 1.0263816350249677,
+        "translation_direction_error_deg_median": 10.960792204122406,
+        "translation_direction_error_deg_p90": 27.63471503143403,
+        "translation_scale_ratio_median": 1.0459490961163165
+      },
+      "pooled_identity": {
+        "num_pairs": 2429,
+        "num_translation_pairs": 1927,
+        "rotation_error_deg_median": 1.9585032492263597,
+        "rotation_error_deg_p90": 5.4757090567316355,
+        "translation_direction_error_deg_median": 86.27332926577775,
+        "translation_direction_error_deg_p90": 109.86068539041791,
+        "translation_scale_ratio_median": 1.0368966519069114
+      },
+      "sequences": [
+        "2020-01-28-11-10-12",
+        "2020-01-28-11-15-11",
+        "2020-01-28-11-20-29",
+        "2020-01-28-11-24-40",
+        "2020-01-28-11-28-50",
+        "2020-01-28-11-34-05",
+        "2020-01-28-11-36-12",
+        "2020-01-28-11-38-18",
+        "2020-01-28-11-39-07",
+        "2020-01-28-11-43-26",
+        "2020-01-28-11-45-44",
+        "2020-01-28-11-50-54",
+        "2020-01-28-11-53-26",
+        "2020-01-28-11-55-54",
+        "2020-01-28-11-57-59",
+        "2020-01-28-11-59-42",
+        "2020-01-28-12-01-24",
+        "2020-01-29-17-49-34",
+        "2020-02-06-15-03-24",
+        "2020-02-06-15-07-25"
+      ],
+      "time_offset_ms": 30
+    },
+    "rgb_from_thermal": [
+      [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "rgb_from_thermal_provenance": {
+      "bound_evidence": {
+        "deficit_pp": -1.2,
+        "measured_landing_fraction_at_identity": 0.678,
+        "predicted_landing_fraction_if_coaxial": 0.69,
+        "sensitivity_pitch": {
+          "0deg": 0.678,
+          "12deg": 0.533,
+          "5deg": 0.674,
+          "8deg": 0.612
+        },
+        "sensitivity_roll": {
+          "0deg": 0.678,
+          "12deg": 0.667,
+          "note": "roll is not observable this way"
+        },
+        "sensitivity_tz": {
+          "0cm": 0.678,
+          "10cm": 0.619,
+          "5cm": 0.648
+        },
+        "sensitivity_yaw": {
+          "0deg": 0.678,
+          "12deg": 0.536,
+          "5deg": 0.653,
+          "8deg": 0.603
+        }
+      },
+      "calibrated": false,
+      "implied_bound": "pitch/yaw within roughly 3-4 degrees of identity, translation within a few cm along z and under ~8cm laterally; roll unconstrained. At fx=768 a 4 degree residual is ~54px, so Depth_T and poses_T from this transform are NOT ViViD-grade and must not be used as geometric supervision.",
+      "method": "assumed identity, bounded by the colour-into-thermal landing fraction",
+      "reason": "OdomBeyondVision publishes no thermal extrinsic in its bags, tf tree or calibration folder, and it cannot be recovered photometrically from this data: a depth-bridged mutual-information fit overfits (fit +0.043 nats, held-out +0.005) and its restarts disagree by 30.2deg / 0.332m, and MI cannot even separate identity from a 90deg image rotation (0.2179 vs 0.2240)."
+    },
+    "thermal_extrinsic_calibrated": false
+  }
+}

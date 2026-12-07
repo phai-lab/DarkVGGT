@@ -1,0 +1,17 @@
+{
+  "dataset": "STheReO",
+  "split_kind": "DarkVGGT scene-level split",
+  "train": [
+    "snu_evening",
+    "kaist_afternoon",
+    "snu_afternoon",
+    "valley_afternoon"
+  ],
+  "test": [
+    "kaist_evening",
+    "valley_evening"
+  ],
+  "excluded_from_training_in_v1.1": [
+    "valley_afternoon"
+  ]
+}

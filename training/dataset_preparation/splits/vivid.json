@@ -1,0 +1,25 @@
+{
+  "dataset": "ViViD++ handheld",
+  "split_kind": "DarkVGGT scene-level split (not the ViViD++ official split)",
+  "train": [
+    "indoor_robust_dark",
+    "outdoor_robust_night1",
+    "indoor_robust_global",
+    "outdoor_robust_day1",
+    "outdoor_robust_day2",
+    "indoor_aggresive_global",
+    "indoor_unstable_global",
+    "indoor_robust_varying",
+    "indoor_aggresive_local",
+    "indoor_robust_local",
+    "indoor_unstable_local"
+  ],
+  "test": [
+    "indoor_aggresive_dark",
+    "indoor_unstable_dark",
+    "outdoor_robust_night2"
+  ],
+  "excluded_from_training_in_v1.1": [
+    "outdoor_robust_day2"
+  ]
+}

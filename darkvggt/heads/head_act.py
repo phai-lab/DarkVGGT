@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+
 import torch
 import torch.nn.functional as F
 
@@ -69,9 +70,8 @@ def activate_head(out, activation="norm_exp", conf_activation="expp1"):
     Returns:
         Tuple of (3D points tensor, confidence tensor)
     """
-
+    # Move channels from last dim to the 4th dimension => (B, H, W, C)
     fmap = out.permute(0, 2, 3, 1)  # B,H,W,C expected
-
 
     # Split into xyz (first C-1 channels) and confidence (last channel)
     xyz = fmap[:, :, :, :-1]

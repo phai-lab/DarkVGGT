@@ -40,17 +40,14 @@ def extri_intri_to_pose_encoding(
             - [7:] = field of view (2D)
     """
 
-
-
-
     # extrinsics: BxSx3x4
     # intrinsics: BxSx3x3
+
     if pose_encoding_type == "absT_quaR_FoV":
         R = extrinsics[:, :, :3, :3]  # BxSx3x3
         T = extrinsics[:, :, :3, 3]  # BxSx3
 
         quat = mat_to_quat(R)
-
         # Note the order of h and w here
         H, W = image_size_hw
         fov_h = 2 * torch.atan((H / 2) / intrinsics[..., 1, 1])

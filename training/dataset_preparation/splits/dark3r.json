@@ -1,0 +1,20 @@
+{
+  "dataset": "Dark3R real captures",
+  "split_kind": "DarkVGGT scene-level split",
+  "train": [
+    "clean_university_college",
+    "clean_quad",
+    "clean_fireplace",
+    "dark_university_college",
+    "dark_quad",
+    "dark_fireplace"
+  ],
+  "test": [
+    "dark_chapel",
+    "dark_kitchen"
+  ],
+  "unused": [
+    "clean_chapel",
+    "clean_kitchen"
+  ]
+}

@@ -16,7 +16,7 @@ from darkvggt.utils.helper import create_pixel_coordinate_grid, randomly_limit_t
 from darkvggt.utils.load_fn import load_and_preprocess_images
 from darkvggt.utils.pose_enc import pose_encoding_to_extri_intri
 from darkvggt.utils.thermal import preprocess_thermal
-from inference import build_model
+from inference import CALIBRATED_VERSIONS, VERSIONS, build_model, default_checkpoint, load_calibration
 
 
 def parse_args():
@@ -25,7 +25,9 @@ def parse_args():
     parser.add_argument("--output_dir", type=str, default=None,
                          help="Directory to save the COLMAP reconstruction (defaults to SCENE_DIR/colmap)")
     parser.add_argument("--vggt-checkpoint", default="checkpoints/vggt_1b.pt")
-    parser.add_argument("--darkvggt-checkpoint", default="checkpoints/darkvggt.pt")
+    parser.add_argument("--version", default="v1.0", choices=list(VERSIONS))
+    parser.add_argument("--darkvggt-checkpoint", default=None,
+                         help="defaults to checkpoints/darkvggt_<version>.pt")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for reproducibility")
     parser.add_argument(
         "--conf_thres_value", type=float, default=1.5, help="Confidence threshold value for point filtering"
@@ -47,7 +49,8 @@ def demo_fn(args):
     device = args.device
     print(f"Using device: {device}")
 
-    model = build_model(args.vggt_checkpoint, args.darkvggt_checkpoint, device)
+    darkvggt_checkpoint = args.darkvggt_checkpoint or default_checkpoint(args.version)
+    model = build_model(args.vggt_checkpoint, darkvggt_checkpoint, device, version=args.version)
     print("Model loaded")
 
     # Get image paths and preprocess them
@@ -70,8 +73,12 @@ def demo_fn(args):
         thermal_images = load_and_preprocess_images(processed_thermal_paths).to(device)
     print(f"Loaded {len(thermal_images)} thermal frames from {thermal_dir}")
 
+    calibration = {}
+    if args.version in CALIBRATED_VERSIONS:
+        calibration = load_calibration(args.scene_dir, image_path_list, images.shape[-2:], device, thermal_dir)
+
     with torch.no_grad():
-        predictions = model(images, thermal_images)
+        predictions = model(images, thermal_images, **calibration)
 
     extrinsic, intrinsic = pose_encoding_to_extri_intri(predictions["pose_enc"], images.shape[-2:])
     extrinsic = extrinsic.squeeze(0).cpu().numpy()

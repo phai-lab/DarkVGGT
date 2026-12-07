@@ -34,19 +34,10 @@ class SwiGLUFFN(nn.Module):
 
 
 XFORMERS_ENABLED = os.environ.get("XFORMERS_DISABLED") is None
-
-
-
-
-
-
-
-
-
-
 # try:
 #     if XFORMERS_ENABLED:
 #         from xformers.ops import SwiGLU
+
 #         XFORMERS_AVAILABLE = True
 #         warnings.warn("xFormers is available (SwiGLU)")
 #     else:
@@ -56,10 +47,9 @@ XFORMERS_ENABLED = os.environ.get("XFORMERS_DISABLED") is None
 SwiGLU = SwiGLUFFN
 XFORMERS_AVAILABLE = False
 
-
-
-
 # warnings.warn("xFormers is not available (SwiGLU)")
+
+
 class SwiGLUFFNFused(SwiGLU):
     def __init__(
         self,

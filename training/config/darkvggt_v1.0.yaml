@@ -1,0 +1,399 @@
+defaults:
+- model: darkvggt_v1.0
+- _self_
+
+exp_name: darkvggt_v1.0
+
+limit_train_batches: 200
+
+eval_at_epochs: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+seed_value: 42
+
+accum_steps: 2
+
+max_epochs: 10
+
+paths:
+  vggt_checkpoint: ${oc.env:VGGT_CHECKPOINT,checkpoints/vggt_1b.pt}
+  vivid_dir: ${oc.env:VIVID_DIR,dataset/vivid}
+  sthereo_dir: ${oc.env:STHEREO_DIR,dataset/sthereo}
+  dark3r_dir: ${oc.env:DARK3R_DIR,dataset/dark3r}
+
+data:
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: 8
+    max_img_per_gpu: 24
+    shuffle: true
+    pin_memory: false
+    common_config:
+      training: true
+      inside_random: false
+      img_size: 518
+      patch_size: 14
+      rescale: true
+      rescale_aug: true
+      landscape_check: false
+      img_nums: [2, 3, 4, 6, 12]
+      augs:
+        cojitter: true
+        cojitter_ratio: 0.3
+        scales: [0.8, 1.2]
+        aspects: [0.33, 1.0]
+        color_jitter:
+          brightness: 0.5
+          contrast: 0.5
+          saturation: 0.5
+          hue: 0.1
+          p: 0.9
+        gray_scale: true
+        gau_blur: false
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_weights: [1.0, 0.3333333333, 0.6666666667, 1.0, 1.0, 1.0, 1.0]
+      dataset_configs:
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        invert_poses: true
+        use_original_thermal_poses: true
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_robust_dark
+        - ${paths.vivid_dir}/outdoor_robust_night1
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        invert_poses: true
+        use_original_thermal_poses: true
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_robust_global
+        - ${paths.vivid_dir}/outdoor_robust_day1
+        - ${paths.vivid_dir}/outdoor_robust_day2
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        invert_poses: true
+        use_original_thermal_poses: true
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_aggresive_global
+        - ${paths.vivid_dir}/indoor_unstable_global
+        - ${paths.vivid_dir}/indoor_robust_varying
+        - ${paths.vivid_dir}/indoor_aggresive_local
+        - ${paths.vivid_dir}/indoor_robust_local
+        - ${paths.vivid_dir}/indoor_unstable_local
+      - _target_: data.datasets.sthereo.STheReODataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        trim_ratio: 0.05
+        frame_stride_range: [2, 4]
+        expand_ratio: 1.5
+        invert_poses: true
+        STHEREO_DIRS: ['${paths.sthereo_dir}/snu_evening']
+      - _target_: data.datasets.sthereo.STheReODataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        trim_ratio: 0.05
+        frame_stride_range: [2, 4]
+        expand_ratio: 1.5
+        invert_poses: true
+        STHEREO_DIRS:
+        - ${paths.sthereo_dir}/kaist_afternoon
+        - ${paths.sthereo_dir}/snu_afternoon
+        - ${paths.sthereo_dir}/valley_afternoon
+      - _target_: data.datasets.dark3r.Dark3RDataset
+        depth_max: 20.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        invert_poses: true
+        DARK3R_DIRS:
+        - ${paths.dark3r_dir}/clean_university_college
+        - ${paths.dark3r_dir}/clean_quad
+        - ${paths.dark3r_dir}/clean_fireplace
+      - _target_: data.datasets.dark3r.Dark3RDataset
+        depth_max: 20.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        invert_poses: true
+        DARK3R_DIRS:
+        - ${paths.dark3r_dir}/dark_university_college
+        - ${paths.dark3r_dir}/dark_quad
+        - ${paths.dark3r_dir}/dark_fireplace
+
+logging:
+  log_dir: logs/${exp_name}
+  log_freq: 10
+  log_level_primary: DEBUG
+  log_level_secondary: WARNING
+  all_ranks: false
+  tensorboard_writer:
+    _target_: train_utils.tb_writer.TensorBoardLogger
+    path: ${logging.log_dir}/tensorboard
+  wandb_writer:
+    project: dark-vggt
+    name: ${exp_name}
+  scalar_keys_to_log:
+    train:
+      keys_to_log:
+      - loss_objective
+      - loss_camera
+      - loss_T
+      - loss_R
+      - loss_FL
+      - loss_reg_depth
+      - loss_grad_depth
+      - loss_conf_depth
+      - loss_rgb_depth_weighted
+      - loss_thermal_depth_weighted
+      - loss_rgb_camera_weighted
+      - loss_thermal_camera_weighted
+      - loss_base_distill
+      - loss_base_distill_depth
+      - loss_base_distill_pose
+      - base_distill_multimodal_day_active
+      - dropout_active
+      - loss_gstr_recon
+      - loss_gstr_distill
+      - loss_gstr_decorr
+      - gstr_decorr_ramp
+      - loss_gstr_budget
+      - gstr_inject_norm_ratio
+      - loss_gstr_uncertainty_calibration
+      - gstr_uncertainty_calibration_ramp
+      - gstr_uncertainty_calibration_weight
+      - gstr_uncertainty_rgb_nll
+      - gstr_uncertainty_thr_nll
+      - loss_reflect_sparse
+      - loss_reflect_edge
+      - loss_ortho
+      - thr_loss_conf_depth
+      - thr_loss_reg_depth
+      - thr_loss_grad_depth
+      - thr_loss_camera
+      - thr_loss_T
+      - thr_loss_R
+      - thr_loss_FL
+      - rgb_loss_conf_depth
+      - rgb_loss_reg_depth
+      - rgb_loss_grad_depth
+      - rgb_loss_camera
+      - rgb_loss_T
+      - rgb_loss_R
+      - rgb_loss_FL
+
+checkpoint:
+  save_dir: ${logging.log_dir}/ckpts
+  save_freq: 5
+  resume_checkpoint_path: ${paths.vggt_checkpoint}
+  strict: false
+
+loss:
+  _target_: losses.MultitaskLoss
+  camera:
+    weight: 5.0
+    loss_type: l1
+    pose_encoding_type: absT_quaR_FoV
+  depth:
+    weight: 1.0
+    gradient_loss_fn: grad
+    valid_range: 0.98
+    depth_norm: log
+  distillation:
+    weight_gt_depth: 1.0
+    weight_gt_camera: 5.0
+    weight_reflect_sparse: 0.01
+    weight_reflect_edge: 0.02
+    weight_gstr_recon: 0.1
+    weight_gstr_recon_init: 0.01
+    gstr_recon_warmup_start: 0
+    gstr_reconstruction_full_weight: 1.0
+    gstr_reconstruction_shared_weight: 0.5
+    gstr_reconstruction_private_weight: 0.5
+    gstr_reconstruction_private_variance_floor_ratio: 0.05
+    weight_gstr_distill: 0.1
+    weight_gstr_distill_init: 0.01
+    gstr_distill_warmup_start: 0
+    weight_gstr_decorr: 0.005
+    gstr_multiview_variance_huber_beta: 0.1
+    reflect_edge_min_valid_fraction: 0.5
+    gstr_uncertainty_calibration_eps: 0.0001
+    gstr_uncertainty_logvar_min: -6.0
+    gstr_uncertainty_logvar_max: 4.0
+    gstr_uncertainty_error_max: 100.0
+    weight_gstr_uncertainty_calibration_init: 0.0
+    weight_ortho: 0.003
+    gstr_recon_warmup_end: 1500
+    gstr_reconstruction_loss_mode: private_only
+    gstr_distill_warmup_end: 1500
+    gstr_decorr_warmup_start: 1000
+    gstr_decorr_warmup_end: 3000
+    weight_gstr_budget: 0.0001
+    reflectivity_target_geometry: thermal
+    weight_gstr_uncertainty_calibration: 0.01
+    gstr_uncertainty_calibration_warmup_start: 1500
+    gstr_uncertainty_calibration_warmup_end: 2500
+
+optim:
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 5.0e-05
+    weight_decay: 0.01
+  frozen_module_names: ['*']
+  amp:
+    enabled: true
+    amp_dtype: bfloat16
+  gradient_clip:
+    _target_: train_utils.gradient_clip.GradientClipper
+    configs:
+    - module_name: [fusion]
+      max_norm: 1.0
+      norm_type: 2
+    - module_name: [thermal_camera_token, thermal_rope_offset]
+      max_norm: 1.0
+      norm_type: 2
+    - module_name: [lora_A, lora_B]
+      max_norm: 1.0
+      norm_type: 2
+    - module_name: [head_emissivity, head_gate_emit, head_gate_refl, proj_emit, proj_refl]
+      max_norm: 1.0
+      norm_type: 2
+    - module_name:
+      - W_thr_gstr
+      - W_rgb_gstr_shared
+      - proj_rgb_gstr
+      - recon_gstr
+      - gstr_up
+      - alpha_gstr_logit
+      - head_logvar_gstr_rgb
+      - head_logvar_gstr_private
+      - gstr_norm_thr_private
+      - w_gstr_gate
+      max_norm: 1.0
+      norm_type: 2
+  options:
+    weight_decay:
+    - scheduler:
+        _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+        value: 0.01
+    lr:
+    - param_names:
+      - aggregator.fusion_gates.16.gstr_up.weight
+      - aggregator.fusion_gates.17.gstr_up.weight
+      - aggregator.fusion_gates.18.gstr_up.weight
+      - aggregator.fusion_gates.19.gstr_up.weight
+      - aggregator.fusion_gates.20.gstr_up.weight
+      - aggregator.fusion_gates.21.gstr_up.weight
+      scheduler:
+        _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+        schedulers:
+        - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+          start_value: 1.5e-08
+          end_value: 7.5e-05
+        - _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 7.5e-05
+        - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+          start_value: 7.5e-05
+          end_value: 1.5e-06
+        lengths: [0.1, 0.5, 0.4]
+        interval_scaling: [rescaled, fixed, rescaled]
+    - param_names:
+      - aggregator.fusion_gates.22.gstr_up.weight
+      - aggregator.fusion_gates.23.gstr_up.weight
+      scheduler:
+        _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+        schedulers:
+        - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+          start_value: 1.7e-08
+          end_value: 8.5e-05
+        - _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 8.5e-05
+        - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+          start_value: 8.5e-05
+          end_value: 1.7e-06
+        lengths: [0.1, 0.5, 0.4]
+        interval_scaling: [rescaled, fixed, rescaled]
+    - scheduler:
+        _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+        schedulers:
+        - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+          start_value: 1.0e-08
+          end_value: 5.0e-05
+        - _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 5.0e-05
+        - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+          start_value: 5.0e-05
+          end_value: 1.0e-06
+        lengths: [0.1, 0.5, 0.4]
+        interval_scaling: [rescaled, fixed, rescaled]
+
+fusion_schedule:
+  gstr_alpha_warmup_start: 0
+  gstr_alpha_warmup_init_scale: 0.125
+  gstr_alpha_warmup_target_scale: 1.0
+  gstr_router_warmup_steps: 1000
+  gstr_router_warmup_value: 0.5
+  gstr_alpha_warmup_end: 1500
+
+distillation:
+  unfreeze_modules:
+  - lora_A
+  - lora_B
+  - W_thr_gstr
+  - W_rgb_gstr_shared
+  - proj_rgb_gstr
+  - recon_gstr
+  - gstr_up
+  - alpha_gstr_logit
+  - head_logvar_gstr_rgb
+  - head_logvar_gstr_private
+  - gstr_norm_thr_private
+  - w_gstr_gate
+  base_distill_ckpt: ${paths.vggt_checkpoint}
+  w_base_distill: 0.5
+  lora_trust_region_warmup_start: 0
+  lora_trust_region_huber_beta: 0.1
+  homogeneous_sampler_global_epoch: true
+  thermal_dropout_scene_default: 0.0
+  thermal_dropout_scene_probabilities:
+    outdoor_robust_day1: 0.5
+    outdoor_robust_day2: 0.5
+    indoor_robust_global: 0.5
+    kaist_afternoon: 0.5
+    snu_afternoon: 0.5
+    valley_afternoon: 0.5
+    clean_*: 0.5
+    indoor_aggresive_global: 0.5
+    indoor_unstable_global: 0.5
+  base_distill_depth_weight: 1.0
+  weight_lora_trust_region: 0.0
+  lora_trust_region_budget: 0.06
+  lora_trust_region_warmup_end: 0
+  lora_trust_region_project_after_step: false
+  lora_trust_region_projection_budget: 0.06
+  w_multimodal_day_distill: 0.25
+  base_distill_pose_weight: 2.0
+
+evaluation:
+  roots:
+    vivid: ${paths.vivid_dir}
+    sthereo: ${paths.sthereo_dir}
+    dark3r: ${paths.dark3r_dir}
+  benchmarks: [vivid, sthereo, dark3r]
+
+distributed:
+  backend: nccl
+  find_unused_parameters: true
+  timeout_mins: 120
+  gradient_as_bucket_view: true
+  bucket_cap_mb: 25
+  broadcast_buffers: true
+
+cuda:
+  cudnn_deterministic: false
+  cudnn_benchmark: false
+  allow_tf32: true

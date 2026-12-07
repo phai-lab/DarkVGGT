@@ -1,0 +1,13 @@
+defaults:
+- darkvggt_v1.1
+- override model: darkvggt_v1.1_calib
+- _self_
+
+exp_name: darkvggt_v1.1_calib
+
+loss:
+  distillation:
+    weight_gstr_multiview_shared: 0.02
+    weight_phys_multiview_emissivity: 0.005
+    weight_calibration_reprojection: 0.02
+    weight_rig_pose_consistency: 0.02

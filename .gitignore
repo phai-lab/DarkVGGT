@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 *.egg-info/
 checkpoints/
+dataset/
+downloads/
+logs/
+results/

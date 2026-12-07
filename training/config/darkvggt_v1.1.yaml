@@ -1,0 +1,467 @@
+defaults:
+- model: darkvggt_v1.1
+- _self_
+
+exp_name: darkvggt_v1.1
+
+limit_train_batches: 400
+
+eval_at_epochs: [0, 2, 4, 6, 8, 9]
+
+shared_rgb_thermal_normalization: true
+
+seed_value: 42
+
+accum_steps: 2
+
+max_epochs: 10
+
+paths:
+  vggt_checkpoint: ${oc.env:VGGT_CHECKPOINT,checkpoints/vggt_1b.pt}
+  vivid_dir: ${oc.env:VIVID_DIR,dataset/vivid}
+  sthereo_dir: ${oc.env:STHEREO_DIR,dataset/sthereo}
+  obv_dir: ${oc.env:OBV_DIR,dataset/obv_handheld}
+
+data:
+  train:
+    _target_: data.dynamic_dataloader.DynamicTorchDataset
+    num_workers: 8
+    max_img_per_gpu: 24
+    shuffle: true
+    pin_memory: false
+    common_config:
+      training: true
+      inside_random: false
+      img_size: 518
+      patch_size: 14
+      rescale: true
+      rescale_aug: true
+      landscape_check: false
+      img_nums: [2, 3, 4, 6, 12]
+      augs:
+        cojitter: true
+        cojitter_ratio: 0.3
+        scales: [0.8, 1.2]
+        aspects: [0.33, 1.0]
+        color_jitter:
+          brightness: 0.5
+          contrast: 0.5
+          saturation: 0.5
+          hue: 0.1
+          p: 0.9
+        gray_scale: true
+        gau_blur: false
+      homogeneous_sampling_mode: weighted_quota
+      homogeneous_batches_per_epoch: 400
+    dataset:
+      _target_: data.composed_dataset.ComposedDataset
+      dataset_weights:
+      - 16.6666666667
+      - 8.3333333333
+      - 8.3333333333
+      - 20.0
+      - 13.3333333333
+      - 16.6666666667
+      - 16.6666666667
+      dataset_configs:
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        invert_poses: true
+        REQUIRE_METADATA_TRUE: [thermal_optical_pose_repair, dynamic_thermal_to_rgb]
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_robust_dark
+        - ${paths.vivid_dir}/outdoor_robust_night1
+        emit_raw_point_masks: true
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        invert_poses: true
+        REQUIRE_METADATA_TRUE: [thermal_optical_pose_repair, dynamic_thermal_to_rgb]
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_robust_global
+        - ${paths.vivid_dir}/outdoor_robust_day1
+        emit_raw_point_masks: true
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        invert_poses: true
+        REQUIRE_METADATA_TRUE: [thermal_optical_pose_repair, dynamic_thermal_to_rgb]
+        VIVID_DIRS:
+        - ${paths.vivid_dir}/indoor_aggresive_global
+        - ${paths.vivid_dir}/indoor_unstable_global
+        - ${paths.vivid_dir}/indoor_robust_varying
+        - ${paths.vivid_dir}/indoor_aggresive_local
+        - ${paths.vivid_dir}/indoor_robust_local
+        - ${paths.vivid_dir}/indoor_unstable_local
+        emit_raw_point_masks: true
+      - _target_: data.datasets.sthereo.STheReODataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        trim_ratio: 0.05
+        frame_stride_range: [2, 4]
+        expand_ratio: 1.5
+        invert_poses: true
+        derive_thermal_to_rgb_from_poses: true
+        STHEREO_DIRS: ['${paths.sthereo_dir}/snu_evening']
+      - _target_: data.datasets.sthereo.STheReODataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        trim_ratio: 0.05
+        frame_stride_range: [2, 4]
+        expand_ratio: 1.5
+        invert_poses: true
+        derive_thermal_to_rgb_from_poses: true
+        STHEREO_DIRS:
+        - ${paths.sthereo_dir}/kaist_afternoon
+        - ${paths.sthereo_dir}/snu_afternoon
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        require_lingbot_provenance: true
+        expand_ratio: 4.0
+        invert_poses: false
+        REQUIRE_METADATA_TRUE:
+        - handeye_calibrated
+        - body_to_camera_extrinsic_applied
+        - raw_depth_motion_compensated
+        - dynamic_thermal_to_rgb
+        VIVID_DIRS_FILE: ${paths.obv_dir}/_train_obv_handheld_scenes.txt
+        emit_raw_point_masks: true
+      - _target_: data.datasets.vivid.ViViDDataset
+        depth_max: 40.0
+        max_frames_per_seq: 2000
+        len_train: 15000
+        require_refined_depth: true
+        require_lingbot_provenance: true
+        expand_ratio: 1.0
+        invert_poses: false
+        REQUIRE_METADATA_TRUE:
+        - handeye_calibrated
+        - body_to_camera_extrinsic_applied
+        - raw_depth_motion_compensated
+        - dynamic_thermal_to_rgb
+        VIVID_DIRS_FILE: ${paths.obv_dir}/_train_obv_handheld_daylight_scenes.txt
+        emit_raw_point_masks: true
+
+logging:
+  log_dir: logs/${exp_name}
+  log_freq: 10
+  log_level_primary: DEBUG
+  log_level_secondary: WARNING
+  all_ranks: false
+  tensorboard_writer:
+    _target_: train_utils.tb_writer.TensorBoardLogger
+    path: ${logging.log_dir}/tensorboard
+  wandb_writer:
+    project: dark-vggt
+    name: ${exp_name}
+  scalar_keys_to_log:
+    train:
+      keys_to_log:
+      - loss_objective
+      - loss_camera
+      - loss_T
+      - loss_R
+      - loss_FL
+      - loss_reg_depth
+      - loss_grad_depth
+      - loss_conf_depth
+      - loss_rgb_depth_weighted
+      - loss_thermal_depth_weighted
+      - loss_rgb_camera_weighted
+      - loss_thermal_camera_weighted
+      - loss_base_distill
+      - loss_base_distill_depth
+      - loss_base_distill_pose
+      - base_distill_multimodal_day_active
+      - loss_rig_pose_consistency
+      - loss_rig_pose_consistency_weighted
+      - rig_pose_consistency_ramp
+      - rig_pose_consistency_weight
+      - rig_pose_rotation_loss
+      - rig_pose_translation_loss
+      - rig_pose_valid_fraction
+      - dropout_active
+      - loss_gstr_recon
+      - gstr_reconstruction_full_loss
+      - gstr_reconstruction_shared_loss
+      - gstr_reconstruction_private_loss
+      - loss_gstr_distill
+      - loss_gstr_decorr
+      - gstr_decorr_ramp
+      - loss_lora_trust_region
+      - loss_lora_trust_region_weighted
+      - lora_effective_delta_proxy_ratio
+      - loss_gstr_multiview_shared
+      - loss_phys_multiview_emissivity
+      - gstr_multiview_shared_positive_loss
+      - gstr_multiview_shared_contrastive_loss
+      - gstr_multiview_shared_variance_loss
+      - gstr_multiview_num_matches
+      - loss_calibration_reprojection
+      - calibration_reprojection_weight
+      - calibration_reprojection_ramp
+      - calibration_reprojection_valid_fraction
+      - calibration_reprojection_error_patches_mean
+      - loss_reflect_sparse
+      - loss_reflect_edge
+      - thr_loss_conf_depth
+      - thr_loss_reg_depth
+      - thr_loss_grad_depth
+      - thr_loss_camera
+      - thr_loss_T
+      - thr_loss_R
+      - thr_loss_FL
+      - rgb_loss_conf_depth
+      - rgb_loss_reg_depth
+      - rgb_loss_grad_depth
+      - rgb_loss_camera
+      - rgb_loss_T
+      - rgb_loss_R
+      - rgb_loss_FL
+
+checkpoint:
+  save_dir: ${logging.log_dir}/ckpts
+  save_freq: 5
+  resume_checkpoint_path: ${paths.vggt_checkpoint}
+  strict: false
+
+loss:
+  _target_: losses.MultitaskLoss
+  camera:
+    weight: 5.0
+    loss_type: l1
+    pose_encoding_type: absT_quaR_FoV
+  depth:
+    weight: 1.0
+    gradient_loss_fn: grad
+    valid_range: 0.98
+    depth_norm: log
+  distillation:
+    weight_gt_depth: 1.0
+    weight_gt_camera: 5.0
+    weight_reflect_sparse: 0.01
+    weight_reflect_edge: 0.02
+    weight_gstr_recon: 0.1
+    weight_gstr_recon_init: 0.01
+    gstr_recon_warmup_start: 0
+    gstr_reconstruction_full_weight: 1.0
+    gstr_reconstruction_shared_weight: 0.5
+    gstr_reconstruction_private_weight: 0.5
+    gstr_reconstruction_private_variance_floor_ratio: 0.05
+    weight_gstr_distill: 0.1
+    weight_gstr_distill_init: 0.01
+    gstr_distill_warmup_start: 0
+    weight_gstr_decorr: 0.005
+    gstr_multiview_variance_huber_beta: 0.1
+    reflect_edge_min_valid_fraction: 0.5
+    gstr_uncertainty_calibration_eps: 0.0001
+    gstr_uncertainty_logvar_min: -6.0
+    gstr_uncertainty_logvar_max: 4.0
+    gstr_uncertainty_error_max: 100.0
+    weight_gstr_uncertainty_calibration_init: 0.0
+    weight_ortho: 0.0
+    gstr_recon_warmup_end: 3750
+    gstr_reconstruction_loss_mode: residual_shared_private
+    gstr_distill_warmup_end: 3750
+    gstr_decorr_warmup_start: 2500
+    gstr_decorr_warmup_end: 7500
+    weight_gstr_budget: 0.0
+    reflectivity_target_geometry: fusion
+    weight_gstr_uncertainty_calibration: 0.0
+    gstr_uncertainty_calibration_warmup_start: 3750
+    gstr_uncertainty_calibration_warmup_end: 6250
+    weight_gstr_multiview_shared: 0.0
+    weight_phys_multiview_emissivity: 0.0
+    gstr_multiview_max_samples: 64
+    gstr_multiview_max_match_distance: 0.08
+    gstr_multiview_min_valid_fraction: 0.5
+    gstr_multiview_min_matches: 4
+    gstr_multiview_duplicate_pose_tolerance: 1.0e-06
+    gstr_multiview_reprojection_threshold_patches: 1.5
+    gstr_multiview_visibility_depth_relative_tolerance: 0.05
+    gstr_multiview_contrastive_temperature: 0.1
+    gstr_multiview_negative_min_distance: 0.2
+    gstr_multiview_contrastive_weight: 0.1
+    gstr_multiview_variance_floor: 0.25
+    gstr_multiview_variance_weight: 0.1
+    phys_multiview_charbonnier_delta: 0.02
+    weight_calibration_reprojection_init: 0.0
+    weight_calibration_reprojection: 0.0
+    calibration_reprojection_warmup_start: 0
+    calibration_reprojection_warmup_end: 1250
+    calibration_reprojection_min_valid_fraction: 0.02
+    calibration_reprojection_huber_delta_patches: 0.5
+    gstr_multiview_adaptive_min_valid_floor: 0.05
+    gstr_multiview_adaptive_density_ratio: 0.5
+    weight_rig_pose_consistency: 0.0
+    rig_pose_consistency_warmup_start: 0
+    rig_pose_consistency_warmup_end: 1250
+    rig_pose_translation_huber_delta: 0.25
+    rig_pose_min_normalized_baseline: 0.01
+    rig_pose_rotation_weight: 1.0
+    rig_pose_translation_weight: 1.0
+    gstr_multiview_contrastive_max_pooled_samples: 1024
+    ctb_edge_block_policy: all_blocks
+    gstr_multiview_warmup_start: 1250
+    gstr_multiview_warmup_end: 3750
+
+optim:
+  optimizer:
+    _target_: torch.optim.AdamW
+    lr: 5.0e-05
+    weight_decay: 0.01
+  frozen_module_names: ['*']
+  amp:
+    enabled: true
+    amp_dtype: bfloat16
+  gradient_clip:
+    _target_: train_utils.gradient_clip.GradientClipper
+    configs:
+    - name: fusion_fallback
+      module_name: [fusion, calibration_aligner]
+      max_norm: 1.0
+      norm_type: 2
+    - name: thermal_tokens
+      module_name: [thermal_camera_token, thermal_rope_offset]
+      max_norm: 1.0
+      norm_type: 2
+    - name: lora
+      module_name: [lora_A, lora_B]
+      max_norm: 1.0
+      norm_type: 2
+    - name: phys_router
+      module_name: [proj_rgb, proj_thr, trunk, head_logvar_rgb, head_logvar_thr]
+      max_norm: 1.0
+      norm_type: 2
+    - name: phys_emissive
+      module_name: [head_emissivity, head_gate_emit, proj_emit, alpha_emit_logit]
+      max_norm: 1.0
+      norm_type: 2
+    - name: phys_reflective
+      module_name: [head_gate_refl, proj_refl, alpha_refl_logit]
+      max_norm: 1.0
+      norm_type: 2
+    - name: gstr
+      module_name:
+      - W_thr_gstr
+      - W_rgb_gstr_shared
+      - proj_rgb_gstr
+      - proj_thr_gstr
+      - gstr_norm_rgb
+      - gstr_norm_thr
+      - recon_gstr
+      - recon_gstr_shared
+      - gstr_up
+      - gstr_innovation_rgb_logit
+      - alpha_gstr_logit
+      - head_logvar_gstr_rgb
+      - head_logvar_gstr_private
+      - w_gstr_gate
+      - joint_residual_router
+      max_norm: 1.0
+      norm_type: 2
+    overlap_policy: last_match
+  options:
+    weight_decay:
+    - scheduler:
+        _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+        value: 0.01
+    lr:
+    - scheduler:
+        _target_: fvcore.common.param_scheduler.CompositeParamScheduler
+        schedulers:
+        - _target_: fvcore.common.param_scheduler.LinearParamScheduler
+          start_value: 1.0e-08
+          end_value: 5.0e-05
+        - _target_: fvcore.common.param_scheduler.ConstantParamScheduler
+          value: 5.0e-05
+        - _target_: fvcore.common.param_scheduler.CosineParamScheduler
+          start_value: 5.0e-05
+          end_value: 1.0e-06
+        lengths: [0.05, 0.25, 0.7]
+        interval_scaling: [rescaled, fixed, rescaled]
+
+fusion_schedule:
+  gstr_alpha_warmup_start: 0
+  gstr_alpha_warmup_init_scale: 0.125
+  gstr_alpha_warmup_target_scale: 1.0
+  gstr_router_warmup_steps: 0
+  gstr_router_warmup_value: 0.25
+  gstr_alpha_warmup_end: 3750
+
+distillation:
+  unfreeze_modules:
+  - lora_A
+  - lora_B
+  - W_thr_gstr
+  - W_rgb_gstr_shared
+  - proj_rgb_gstr
+  - recon_gstr
+  - recon_gstr_shared
+  - gstr_up
+  - gstr_innovation_rgb_logit
+  - alpha_gstr_logit
+  - head_logvar_gstr_rgb
+  - head_logvar_gstr_private
+  - gstr_norm_thr_private
+  - w_gstr_gate
+  - joint_residual_router
+  base_distill_ckpt: ${paths.vggt_checkpoint}
+  w_base_distill: 0.5
+  lora_trust_region_warmup_start: 0
+  lora_trust_region_huber_beta: 0.1
+  homogeneous_sampler_global_epoch: true
+  thermal_dropout_scene_default: 0.0
+  thermal_dropout_scene_probabilities:
+    outdoor_robust_day1: 0.5
+    indoor_robust_global: 0.5
+    kaist_afternoon: 0.5
+    snu_afternoon: 0.5
+    indoor_aggresive_global: 0.5
+    indoor_unstable_global: 0.5
+    indoor_robust_varying: 0.5
+    indoor_aggresive_local: 0.5
+    indoor_robust_local: 0.5
+    indoor_unstable_local: 0.5
+  base_distill_depth_weight: 1.0
+  weight_lora_trust_region: 0.5
+  lora_trust_region_budget: 0.04
+  lora_trust_region_warmup_end: 1250
+  lora_trust_region_project_after_step: true
+  lora_trust_region_projection_budget: 0.045
+  w_multimodal_day_distill: 0.35
+  base_distill_pose_weight: 3.0
+
+evaluation:
+  roots:
+    vivid: ${paths.vivid_dir}
+    sthereo: ${paths.sthereo_dir}
+    obv_handheld: ${paths.obv_dir}
+  benchmarks: [vivid, sthereo, obv_handheld]
+
+distributed:
+  backend: nccl
+  find_unused_parameters: true
+  timeout_mins: 120
+  gradient_as_bucket_view: true
+  bucket_cap_mb: 25
+  broadcast_buffers: true
+
+cuda:
+  cudnn_deterministic: false
+  cudnn_benchmark: false
+  allow_tf32: true

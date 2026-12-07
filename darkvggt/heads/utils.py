@@ -22,11 +22,11 @@ def position_grid_to_embed(pos_grid: torch.Tensor, embed_dim: int, omega_0: floa
     assert grid_dim == 2
     pos_flat = pos_grid.reshape(-1, grid_dim)  # Flatten to (H*W, 2)
 
-
+    # Process x and y coordinates separately
     emb_x = make_sincos_pos_embed(embed_dim // 2, pos_flat[:, 0], omega_0=omega_0)  # [1, H*W, D/2]
     emb_y = make_sincos_pos_embed(embed_dim // 2, pos_flat[:, 1], omega_0=omega_0)  # [1, H*W, D/2]
 
-
+    # Combine and reshape
     emb = torch.cat([emb_x, emb_y], dim=-1)  # [1, H*W, D]
 
     return emb.view(H, W, embed_dim)  # [H, W, D]
@@ -59,10 +59,9 @@ def make_sincos_pos_embed(embed_dim: int, pos: torch.Tensor, omega_0: float = 10
     return emb.float()
 
 
-
-
-
 # Inspired by https://github.com/microsoft/moge
+
+
 def create_uv_grid(
     width: int, height: int, aspect_ratio: float = None, dtype: torch.dtype = None, device: torch.device = None
 ) -> torch.Tensor:
@@ -83,17 +82,14 @@ def create_uv_grid(
     Returns:
         torch.Tensor: A (width, height, 2) tensor of UV coordinates.
     """
-
     # Derive aspect ratio if not explicitly provided
     if aspect_ratio is None:
         aspect_ratio = float(width) / float(height)
-
 
     # Compute normalized spans for X and Y
     diag_factor = (aspect_ratio**2 + 1.0) ** 0.5
     span_x = aspect_ratio / diag_factor
     span_y = 1.0 / diag_factor
-
 
     # Establish the linspace boundaries
     left_x = -span_x * (width - 1) / width
@@ -101,11 +97,9 @@ def create_uv_grid(
     top_y = -span_y * (height - 1) / height
     bottom_y = span_y * (height - 1) / height
 
-
     # Generate 1D coordinates
     x_coords = torch.linspace(left_x, right_x, steps=width, dtype=dtype, device=device)
     y_coords = torch.linspace(top_y, bottom_y, steps=height, dtype=dtype, device=device)
-
 
     # Create 2D meshgrid (width x height) and stack into UV
     uu, vv = torch.meshgrid(x_coords, y_coords, indexing="xy")

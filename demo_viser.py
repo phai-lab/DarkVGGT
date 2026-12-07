@@ -13,7 +13,7 @@ import viser.transforms as viser_tf
 from darkvggt.utils.geometry import closed_form_inverse_se3
 from darkvggt.utils.load_fn import load_and_preprocess_images
 from darkvggt.utils.pose_enc import pose_encoding_to_extri_intri
-from inference import build_model, list_images, load_thermal_images
+from inference import CALIBRATED_VERSIONS, VERSIONS, build_model, default_checkpoint, list_images, load_calibration, load_thermal_images
 
 PRED_COLOR = (220, 60, 60)
 
@@ -41,8 +41,8 @@ def sim3_apply(points, poses, transform):
 
 
 @torch.no_grad()
-def build_entry(model, rgb, thermal, sources):
-    predictions = model(rgb, thermal_images=thermal)
+def build_entry(model, rgb, thermal, sources, calibration=None):
+    predictions = model(rgb, thermal_images=thermal, **(calibration or {}))
     extrinsic, _ = pose_encoding_to_extri_intri(predictions["pose_enc"], rgb.shape[-2:])
     world_points = predictions["world_points"].squeeze(0).cpu().numpy()
 
@@ -159,7 +159,9 @@ def main():
     parser.add_argument("--scene_dir", default="samples",
                          help="folder holding an rgb/ subfolder and, optionally, a thermal/ one")
     parser.add_argument("--vggt-checkpoint", default="checkpoints/vggt_1b.pt")
-    parser.add_argument("--darkvggt-checkpoint", default="checkpoints/darkvggt.pt")
+    parser.add_argument("--version", default="v1.0", choices=list(VERSIONS))
+    parser.add_argument("--darkvggt-checkpoint", default=None,
+                         help="defaults to checkpoints/darkvggt_<version>.pt")
     parser.add_argument("--compare", action=argparse.BooleanOptionalAction, default=True,
                          help="also run the RGB-only VGGT-1B baseline, selectable from the "
                               "viewer's Model dropdown")
@@ -170,6 +172,7 @@ def main():
                          help="expose a public viser.studio share URL")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
+    args.darkvggt_checkpoint = args.darkvggt_checkpoint or default_checkpoint(args.version)
 
     rgb_dir = os.path.join(args.scene_dir, "rgb")
     thermal_dir = os.path.join(args.scene_dir, "thermal")
@@ -183,15 +186,19 @@ def main():
         thermal = load_thermal_images(thermal_dir, rgb_paths).to(args.device)
         sources["Thermal"] = (thermal.permute(0, 2, 3, 1).cpu().numpy() * 255).astype(np.uint8)
 
-    def run(darkvggt_checkpoint, thermal_images):
-        model = build_model(args.vggt_checkpoint, darkvggt_checkpoint, args.device)
-        entry = build_entry(model, rgb, thermal_images, sources)
+    calibration = None
+    if args.version in CALIBRATED_VERSIONS:
+        calibration = load_calibration(args.scene_dir, rgb_paths, rgb.shape[-2:], args.device)
+
+    def run(darkvggt_checkpoint, thermal_images, calibration=None):
+        model = build_model(args.vggt_checkpoint, darkvggt_checkpoint, args.device, version=args.version)
+        entry = build_entry(model, rgb, thermal_images, sources, calibration)
         del model
         if args.device.startswith("cuda"):
             torch.cuda.empty_cache()
         return entry
 
-    entries = {"DarkVGGT": run(args.darkvggt_checkpoint, thermal)}
+    entries = {"DarkVGGT": run(args.darkvggt_checkpoint, thermal, calibration)}
     if args.compare:
         entries["VGGT-1B"] = run(None, None)
         reference = entries["DarkVGGT"]["poses"][:, :3, 3]

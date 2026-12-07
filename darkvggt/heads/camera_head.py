@@ -4,6 +4,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+
 import torch
 import torch.nn as nn
 
@@ -43,7 +44,6 @@ class CameraHead(nn.Module):
         self.fl_act = fl_act
         self.trunk_depth = trunk_depth
 
-
         # Build the trunk using a sequence of transformer blocks.
         self.trunk = nn.Sequential(
             *[
@@ -52,20 +52,16 @@ class CameraHead(nn.Module):
             ]
         )
 
-
         # Normalizations for camera token and trunk output.
         self.token_norm = nn.LayerNorm(dim_in)
         self.trunk_norm = nn.LayerNorm(dim_in)
-
 
         # Learnable empty camera pose token.
         self.empty_pose_tokens = nn.Parameter(torch.zeros(1, 1, self.target_dim))
         self.embed_pose = nn.Linear(self.target_dim, dim_in)
 
-
         # Module for producing modulation parameters: shift, scale, and a gate.
         self.poseLN_modulation = nn.Sequential(nn.SiLU(), nn.Linear(dim_in, 3 * dim_in, bias=True))
-
 
         # Adaptive layer normalization without affine parameters.
         self.adaln_norm = nn.LayerNorm(dim_in, elementwise_affine=False, eps=1e-6)
@@ -83,10 +79,8 @@ class CameraHead(nn.Module):
         Returns:
             list: A list of predicted camera encodings (post-activation) from each iteration.
         """
-
         # Use tokens from the last block for camera prediction.
         tokens = aggregated_tokens_list[-1]
-
 
         # Extract the camera tokens
         pose_tokens = tokens[:, :, 0]
@@ -111,27 +105,22 @@ class CameraHead(nn.Module):
         pred_pose_enc_list = []
 
         for _ in range(num_iterations):
-
             # Use a learned empty pose for the first iteration.
             if pred_pose_enc is None:
                 module_input = self.embed_pose(self.empty_pose_tokens.expand(B, S, -1))
             else:
-
                 # Detach the previous prediction to avoid backprop through time.
                 pred_pose_enc = pred_pose_enc.detach()
                 module_input = self.embed_pose(pred_pose_enc)
 
-
             # Generate modulation parameters and split them into shift, scale, and gate components.
             shift_msa, scale_msa, gate_msa = self.poseLN_modulation(module_input).chunk(3, dim=-1)
-
 
             # Adaptive layer normalization and modulation.
             pose_tokens_modulated = gate_msa * modulate(self.adaln_norm(pose_tokens), shift_msa, scale_msa)
             pose_tokens_modulated = pose_tokens_modulated + pose_tokens
 
             pose_tokens_modulated = self.trunk(pose_tokens_modulated)
-
             # Compute the delta update for the pose encoding.
             pred_pose_enc_delta = self.pose_branch(self.trunk_norm(pose_tokens_modulated))
 
@@ -139,7 +128,6 @@ class CameraHead(nn.Module):
                 pred_pose_enc = pred_pose_enc_delta
             else:
                 pred_pose_enc = pred_pose_enc + pred_pose_enc_delta
-
 
             # Apply final activation functions for translation, quaternion, and field-of-view.
             activated_pose = activate_pose(
@@ -154,6 +142,5 @@ def modulate(x: torch.Tensor, shift: torch.Tensor, scale: torch.Tensor) -> torch
     """
     Modulate the input tensor using scaling and shifting parameters.
     """
-
     # modified from https://github.com/facebookresearch/DiT/blob/796c29e532f47bba17c5b9c5eb39b9354b8b7c64/models.py#L19
     return x * (1 + scale) + shift
